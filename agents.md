@@ -33,7 +33,7 @@ Concise technical guide for working on this repository. Keep this file updated w
 - `resourceConfigurations += listOf("en")` removes unused non-English library translations.
 - `buildTypes.release`:
   - `isMinifyEnabled = true` (R8 code shrinking & optimization)
-  - `isShrinkResources = true` (strips unused drawables/resources, including duplicate unused PNGs)
+  - `isShrinkResources = true` (strips unused drawables/resources)
   - `signingConfig = signingConfigs.getByName("debug")` (produces a directly installable APK without requiring a GitHub keystore secret)
   - Uses `proguard-android-optimize.txt` + `app/proguard-rules.pro` (minimal; AAPT2 and AndroidX consumer rules handle manifests/views automatically).
 
@@ -58,11 +58,10 @@ Concise technical guide for working on this repository. Keep this file updated w
         ├── AndroidManifest.xml
         ├── java/com/hamara/helper/
         │   ├── MainActivity.kt              # Setup UI, service status/pause toggle, credential form
-        │   ├── CredentialStore.kt           # Plain app-private SharedPreferences storage
-        │   ├── CredentialAutofillHelper.kt  # Login-screen detection & username/password autofill
+        │   ├── CredentialHelper.kt          # CredentialStore + CredentialAutofillHelper
         │   └── CaptchaAccessibilityService.kt # AccessibilityService entry point
         └── res/
-            ├── drawable/                # cat_logo.png (used); cat.png & ic_cat_header.png (unused duplicates)
+            ├── drawable/                # cat_logo.png
             ├── layout/activity_main.xml # ScrollView dark Material layout (status card + credentials card)
             ├── mipmap-*/                # Launcher icons (mdpi through xxxhdpi, standard + round)
             ├── values/                  # colors.xml, strings.xml, themes.xml
@@ -102,13 +101,13 @@ Concise technical guide for working on this repository. Keep this file updated w
   - On `SAVE CREDENTIALS`, validates non-empty fields, saves via `CredentialStore.saveCredentials(...)`, and **intentionally keeps both fields populated** (password is not cleared from the UI).
   - On `CLEAR SAVED`, clears `CredentialStore` and both inputs; button is visible only when credentials are saved.
 
-### `CredentialStore.kt`
+### `CredentialStore` (`CredentialHelper.kt`)
 - Singleton `object` using plain app-private `SharedPreferences` (`"credential_helper_prefs"`, `Context.MODE_PRIVATE`).
 - **Keys:** `username`, `password`.
 - Also removes legacy keys (`enc_username`, `enc_password`) from an earlier Android Keystore build whenever saving or clearing.
 - **Intentional design decision:** Credentials are stored unencrypted inside app-private storage (with `allowBackup="false"`) per owner requirement. Do not re-add Keystore encryption unless explicitly requested.
 
-### `CredentialAutofillHelper.kt`
+### `CredentialAutofillHelper` (`CredentialHelper.kt`)
 - Instantiated in `CaptchaAccessibilityService` with `TARGET_PACKAGE`.
 - Safety & scoping checks:
   1. Verifies `rootNode.packageName?.toString() == targetPackage`.
@@ -163,4 +162,3 @@ Concise technical guide for working on this repository. Keep this file updated w
 - **Building locally:** Requires JDK 17, Android SDK 34, and either Android Studio or Gradle 8.5 (`gradlew` is not checked into git; CI generates it on the fly).
 - **Signing rotation in CI:** Because `buildTypes.release` uses `signingConfigs.getByName("debug")` and GitHub Actions runners generate a fresh debug keystore per run, installing a newer CI-built APK over an older one on a phone may require uninstalling first if signatures differ. For seamless in-place upgrades, configure a persistent release keystore in GitHub Secrets.
 - **Node recycling:** Accessibility tree traversal (`getChild(i)`) does not call `recycle()`; this is a no-op on API 33+ and harmless on modern devices, though worth noting for API 24–32.
-- **Duplicate drawables:** `app/src/main/res/drawable/cat.png` and `ic_cat_header.png` are byte-identical unused copies of `cat_logo.png`; R8 resource shrinking strips them from release APKs automatically.
