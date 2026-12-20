@@ -22,6 +22,7 @@ class CaptchaAccessibilityService : AccessibilityService() {
 
     private var lastSolvedEquation = ""
     private var lastSolvedTime = 0L
+    private val credentialAutofillHelper = CredentialAutofillHelper(TARGET_PACKAGE)
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (event == null) return
@@ -35,6 +36,7 @@ class CaptchaAccessibilityService : AccessibilityService() {
         if (packageName != TARGET_PACKAGE) return
 
         val rootNode = rootInActiveWindow ?: return
+        credentialAutofillHelper.tryFillCredentials(this, rootNode)
         processScreen(rootNode)
     }
 

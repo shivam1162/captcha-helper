@@ -8,10 +8,12 @@ import android.provider.Settings
 import android.view.View
 import android.view.accessibility.AccessibilityManager
 import android.widget.TextView
+import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.card.MaterialCardView
+import com.google.android.material.textfield.TextInputEditText
 
 class MainActivity : AppCompatActivity() {
 
@@ -19,6 +21,11 @@ class MainActivity : AppCompatActivity() {
     private lateinit var tvStatus: TextView
     private lateinit var btnEnableService: MaterialButton
     private lateinit var tvOpenSettings: TextView
+    private lateinit var tvCredentialStatus: TextView
+    private lateinit var etUsername: TextInputEditText
+    private lateinit var etPassword: TextInputEditText
+    private lateinit var btnSaveCredentials: MaterialButton
+    private lateinit var btnClearCredentials: MaterialButton
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -28,6 +35,11 @@ class MainActivity : AppCompatActivity() {
         tvStatus = findViewById(R.id.tvStatus)
         btnEnableService = findViewById(R.id.btnEnableService)
         tvOpenSettings = findViewById(R.id.tvOpenSettings)
+        tvCredentialStatus = findViewById(R.id.tvCredentialStatus)
+        etUsername = findViewById(R.id.etUsername)
+        etPassword = findViewById(R.id.etPassword)
+        btnSaveCredentials = findViewById(R.id.btnSaveCredentials)
+        btnClearCredentials = findViewById(R.id.btnClearCredentials)
 
         btnEnableService.setOnClickListener {
             val isServiceRunning = isAccessibilityServiceEnabled(this, CaptchaAccessibilityService::class.java)
@@ -45,11 +57,62 @@ class MainActivity : AppCompatActivity() {
         tvOpenSettings.setOnClickListener {
             openAccessibilitySettings()
         }
+
+        btnSaveCredentials.setOnClickListener {
+            saveCredentialsFromInputs()
+        }
+
+        btnClearCredentials.setOnClickListener {
+            CredentialStore.clearCredentials(this)
+            etUsername.text?.clear()
+            etPassword.text?.clear()
+            updateCredentialStatus()
+            Toast.makeText(this, getString(R.string.msg_credentials_cleared), Toast.LENGTH_SHORT).show()
+        }
+
+        CredentialStore.getSavedUsername(this)?.let { savedUser ->
+            etUsername.setText(savedUser)
+        }
     }
 
     override fun onResume() {
         super.onResume()
         updateServiceStatus()
+        updateCredentialStatus()
+    }
+
+    private fun saveCredentialsFromInputs() {
+        val username = etUsername.text?.toString()?.trim().orEmpty()
+        val password = etPassword.text?.toString().orEmpty()
+
+        if (username.isEmpty()) {
+            etUsername.error = getString(R.string.err_username_required)
+            etUsername.requestFocus()
+            return
+        }
+        if (password.isEmpty()) {
+            etPassword.error = getString(R.string.err_password_required)
+            etPassword.requestFocus()
+            return
+        }
+
+        CredentialStore.saveCredentials(this, username, password)
+        etPassword.text?.clear()
+        updateCredentialStatus()
+        Toast.makeText(this, getString(R.string.msg_credentials_saved), Toast.LENGTH_SHORT).show()
+    }
+
+    private fun updateCredentialStatus() {
+        val savedUser = CredentialStore.getSavedUsername(this)
+        if (savedUser != null) {
+            tvCredentialStatus.text = getString(R.string.credentials_saved_for, savedUser)
+            tvCredentialStatus.setTextColor(ContextCompat.getColor(this, R.color.active_green))
+            btnClearCredentials.visibility = View.VISIBLE
+        } else {
+            tvCredentialStatus.text = getString(R.string.credentials_not_saved)
+            tvCredentialStatus.setTextColor(ContextCompat.getColor(this, R.color.text_muted))
+            btnClearCredentials.visibility = View.GONE
+        }
     }
 
     private fun openAccessibilitySettings() {
