@@ -70,8 +70,9 @@ class MainActivity : AppCompatActivity() {
             Toast.makeText(this, getString(R.string.msg_credentials_cleared), Toast.LENGTH_SHORT).show()
         }
 
-        CredentialStore.getSavedUsername(this)?.let { savedUser ->
-            etUsername.setText(savedUser)
+        CredentialStore.getCredentials(this)?.let { saved ->
+            etUsername.setText(saved.username)
+            etPassword.setText(saved.password)
         }
     }
 
@@ -97,7 +98,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         CredentialStore.saveCredentials(this, username, password)
-        etPassword.text?.clear()
+        etUsername.setText(username)
         updateCredentialStatus()
         Toast.makeText(this, getString(R.string.msg_credentials_saved), Toast.LENGTH_SHORT).show()
     }

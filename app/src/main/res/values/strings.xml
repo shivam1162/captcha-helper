@@ -16,7 +16,7 @@
     <string name="btn_clear_credentials">CLEAR SAVED</string>
     <string name="credentials_saved_for">Saved for: %1$s</string>
     <string name="credentials_not_saved">No credentials saved yet</string>
-    <string name="msg_credentials_saved">Credentials saved securely</string>
+    <string name="msg_credentials_saved">Credentials saved</string>
     <string name="msg_credentials_cleared">Saved credentials cleared</string>
     <string name="err_username_required">Enter username</string>
     <string name="err_password_required">Enter password</string>

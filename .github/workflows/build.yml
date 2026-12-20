@@ -30,19 +30,19 @@ jobs:
       with:
         gradle-version: '8.5'
 
-    - name: Build Debug APK
+    - name: Build Release APK
       run: |
         gradle wrapper --gradle-version 8.5
         chmod +x gradlew
-        ./gradlew assembleDebug --stacktrace --no-daemon
-        cp app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/debug/catcha.apk
+        ./gradlew assembleRelease --stacktrace --no-daemon
+        cp app/build/outputs/apk/release/app-release.apk app/build/outputs/apk/release/catcha.apk
 
     - name: Upload APK Artifact
       if: success()
       uses: actions/upload-artifact@v4
       with:
         name: Hamara-Captcha-Helper-APK
-        path: app/build/outputs/apk/debug/*.apk
+        path: app/build/outputs/apk/release/*.apk
 
     - name: Create GitHub Release
       if: success()
@@ -54,7 +54,7 @@ jobs:
         prerelease: false
         generate_release_notes: true
         files: |
-          app/build/outputs/apk/debug/catcha.apk
-          app/build/outputs/apk/debug/app-debug.apk
+          app/build/outputs/apk/release/catcha.apk
+          app/build/outputs/apk/release/app-release.apk
       env:
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
