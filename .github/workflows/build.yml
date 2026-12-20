@@ -15,6 +15,8 @@ jobs:
 
     steps:
     - uses: actions/checkout@v4
+      with:
+        fetch-depth: 0
 
     - name: Set up JDK 17
       uses: actions/setup-java@v4
@@ -30,31 +32,60 @@ jobs:
       with:
         gradle-version: '8.5'
 
+    - name: Compute Iterative Version
+      run: |
+        if [[ "${GITHUB_REF}" == refs/tags/* ]]; then
+          VERSION_TAG="${GITHUB_REF_NAME}"
+          VERSION_NAME="${VERSION_TAG#v}"
+        else
+          LATEST_TAG=$(git tag -l 'v[0-9]*.[0-9]*.[0-9]*' --sort=-v:refname | head -n1)
+          if [[ -z "${LATEST_TAG}" ]]; then
+            VERSION_NAME="1.0.0"
+          else
+            IFS='.' read -r MAJOR MINOR PATCH <<< "${LATEST_TAG#v}"
+            PATCH=$((PATCH + 1))
+            VERSION_NAME="${MAJOR}.${MINOR}.${PATCH}"
+          fi
+          VERSION_TAG="v${VERSION_NAME}"
+        fi
+
+        IFS='.' read -r V_MAJ V_MIN V_PAT <<< "${VERSION_NAME%%-*}"
+        V_MAJ=${V_MAJ:-1}
+        V_MIN=${V_MIN:-0}
+        V_PAT=${V_PAT:-0}
+        VERSION_CODE=$((V_MAJ * 10000 + V_MIN * 100 + V_PAT))
+
+        echo "RELEASE_TAG=${VERSION_TAG}" >> "$GITHUB_ENV"
+        echo "APP_VERSION_NAME=${VERSION_NAME}" >> "$GITHUB_ENV"
+        echo "APP_VERSION_CODE=${VERSION_CODE}" >> "$GITHUB_ENV"
+        echo "APK_PATH=app/build/outputs/apk/release/catcha_${VERSION_TAG}.apk" >> "$GITHUB_ENV"
+
     - name: Build Release APK
       run: |
         gradle wrapper --gradle-version 8.5
         chmod +x gradlew
-        ./gradlew assembleRelease --stacktrace --no-daemon
-        cp app/build/outputs/apk/release/app-release.apk app/build/outputs/apk/release/catcha.apk
+        ./gradlew assembleRelease \
+          -PappVersionCode="${APP_VERSION_CODE}" \
+          -PappVersionName="${APP_VERSION_NAME}" \
+          --stacktrace --no-daemon
+        mv app/build/outputs/apk/release/app-release.apk "${APK_PATH}"
 
     - name: Upload APK Artifact
       if: success()
       uses: actions/upload-artifact@v4
       with:
         name: Hamara-Captcha-Helper-APK
-        path: app/build/outputs/apk/release/*.apk
+        path: ${{ env.APK_PATH }}
 
     - name: Create GitHub Release
       if: success()
       uses: softprops/action-gh-release@v2
       with:
-        tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'v1.0.0' }}
-        name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'Catcha Helper v1.0.0' }}
+        tag_name: ${{ env.RELEASE_TAG }}
+        name: Catcha Helper ${{ env.RELEASE_TAG }}
         draft: false
         prerelease: false
         generate_release_notes: true
-        files: |
-          app/build/outputs/apk/release/catcha.apk
-          app/build/outputs/apk/release/app-release.apk
+        files: ${{ env.APK_PATH }}
       env:
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
