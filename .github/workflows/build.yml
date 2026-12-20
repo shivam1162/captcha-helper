@@ -63,7 +63,27 @@ jobs:
         echo "APP_VERSION_CODE=${VERSION_CODE}" >> "$GITHUB_ENV"
         echo "APK_PATH=app/build/outputs/apk/release/catcha_${VERSION_TAG}.apk" >> "$GITHUB_ENV"
 
+    - name: Decode Release Keystore (if configured)
+      env:
+        KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+        KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+      run: |
+        if [[ -n "${KEYSTORE_BASE64}" && -n "${KEYSTORE_PASSWORD}" && -n "${KEY_ALIAS}" && -n "${KEY_PASSWORD}" ]]; then
+          KEYSTORE_FILE="${RUNNER_TEMP}/release.keystore"
+          printf '%s' "${KEYSTORE_BASE64}" | tr -d '[:space:]' | base64 --decode > "${KEYSTORE_FILE}"
+          echo "KEYSTORE_PATH=${KEYSTORE_FILE}" >> "$GITHUB_ENV"
+          echo "Using persistent release keystore for signing."
+        else
+          echo "::warning::Release keystore secrets are not set. Falling back to ephemeral debug signing (updates may require uninstalling first)."
+        fi
+
     - name: Build Release APK
+      env:
+        KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+        KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
       run: |
         gradle wrapper --gradle-version 8.5
         chmod +x gradlew
@@ -92,3 +112,7 @@ jobs:
         files: ${{ env.APK_PATH }}
       env:
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+    - name: Cleanup Release Keystore
+      if: always()
+      run: rm -f "${RUNNER_TEMP}/release.keystore"

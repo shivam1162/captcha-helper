@@ -34,7 +34,7 @@ Concise technical guide for working on this repository. Keep this file updated w
 - `buildTypes.release`:
   - `isMinifyEnabled = true` (R8 code shrinking & optimization)
   - `isShrinkResources = true` (strips unused drawables/resources)
-  - `signingConfig = signingConfigs.getByName("debug")` (produces a directly installable APK without requiring a GitHub keystore secret)
+  - `signingConfig` uses a persistent `release` keystore when `KEYSTORE_PATH`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, and `KEY_PASSWORD` are set, and falls back to `signingConfigs.getByName("debug")` otherwise (producing a directly installable APK without requiring secrets).
   - Uses `proguard-android-optimize.txt` + `app/proguard-rules.pro` (minimal; AAPT2 and AndroidX consumer rules handle manifests/views automatically).
 
 ---
@@ -61,8 +61,7 @@ Concise technical guide for working on this repository. Keep this file updated w
         │   ├── CredentialHelper.kt          # CredentialStore + CredentialAutofillHelper
         │   └── CaptchaAccessibilityService.kt # AccessibilityService entry point
         └── res/
-            ├── drawable/                # cat_logo.png
-            ├── layout/activity_main.xml # ScrollView dark Material layout (status card + credentials card)
+            ├── layout/activity_main.xml # ScrollView dark Material layout (status + credentials + battery cards)
             ├── mipmap-*/                # Launcher icons (mdpi through xxxhdpi, standard + round)
             ├── values/                  # colors.xml, strings.xml, themes.xml
             └── xml/accessibility_service_config.xml
@@ -76,7 +75,7 @@ Concise technical guide for working on this repository. Keep this file updated w
 
 ### `AndroidManifest.xml`
 - `android:allowBackup="false"` — prevents credentials/prefs from being backed up off-device.
-- No `INTERNET` or other runtime permissions requested.
+- Declares `android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` (so the app can ask Android to exempt it from Doze/battery killing). No `INTERNET` or other runtime permissions requested.
 - Declares:
   - `.MainActivity` (`exported="true"`, `MAIN` / `LAUNCHER`)
   - `.CaptchaAccessibilityService` (`exported="true"`, `permission="android.permission.BIND_ACCESSIBILITY_SERVICE"`, metadata pointing to `@xml/accessibility_service_config`).
@@ -96,10 +95,13 @@ Concise technical guide for working on this repository. Keep this file updated w
   - Inactive → opens `Settings.ACTION_ACCESSIBILITY_SETTINGS`.
   - Active/Paused → toggles `is_paused` and refreshes card stroke/status colors; secondary link opens system accessibility settings.
 - **Saved Credentials Card (`cardCredentials`):**
-  - `etUsername` and `etPassword` (`TextInputEditText` inside outlined `TextInputLayout`; password has `endIconMode="password_toggle"`).
+  - `etUsername` and `etPassword` (`TextInputEditText` inside outlined `TextInputLayout`; password uses `textVisiblePassword|textNoSuggestions` so it stays visible without a toggle icon).
   - On `onCreate`, pre-fills **both** `etUsername` and `etPassword` from `CredentialStore.getCredentials(this)`.
   - On `SAVE CREDENTIALS`, validates non-empty fields, saves via `CredentialStore.saveCredentials(...)`, and **intentionally keeps both fields populated** (password is not cleared from the UI).
   - On `CLEAR SAVED`, clears `CredentialStore` and both inputs; button is visible only when credentials are saved.
+- **Keep Alive / Battery Card (`cardBattery`):**
+  - Checks `PowerManager.isIgnoringBatteryOptimizations(packageName)` on every `onResume()`.
+  - Shows **ALLOW UNRESTRICTED** button when optimized (launches `ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` with fallback to `ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS` / App Info), plus an App Info shortcut (`ACTION_APPLICATION_DETAILS_SETTINGS`) for OEM-specific Autostart / battery settings.
 
 ### `CredentialStore` (`CredentialHelper.kt`)
 - Singleton `object` using plain app-private `SharedPreferences` (`"credential_helper_prefs"`, `Context.MODE_PRIVATE`).
@@ -109,18 +111,17 @@ Concise technical guide for working on this repository. Keep this file updated w
 
 ### `CredentialAutofillHelper` (`CredentialHelper.kt`)
 - Instantiated in `CaptchaAccessibilityService` with `TARGET_PACKAGE`.
-- Safety & scoping checks:
+- Forcefully enforces saved credentials while the service is active (not paused):
   1. Verifies `rootNode.packageName?.toString() == targetPackage`.
-  2. Enforces a 3.5-second cooldown (`FILL_COOLDOWN_MS = 3500L`) **only after** a fill succeeds (so initial page-load events before inputs exist don't consume the cooldown).
-  3. Loads `CredentialStore.getCredentials(context)`; returns early if unset.
-  4. Collects editable nodes (`isEditable` or class name containing `EditText`) that are both `isVisibleToUser` and `isEnabled`. Requires `>= 2` nodes.
-  5. Requires a password field (`isPasswordField`) at index `>= 1` so autofill only triggers on login screens, not post-login forms:
-     - Checks `node.isPassword`
-     - Checks `node.inputType` variation bits (`TYPE_TEXT_VARIATION_PASSWORD`, `TYPE_TEXT_VARIATION_WEB_PASSWORD`, `TYPE_TEXT_VARIATION_VISIBLE_PASSWORD`, `TYPE_NUMBER_VARIATION_PASSWORD`)
-     - Fallback checks `hintText` (API 26+) and `contentDescription` for `"password"` or `"पासवर्ड"`.
-  6. Picks the nearest preceding non-password editable node as `usernameNode`.
-  7. Fills each field independently only if empty (`text` empty, or API 26+ `isShowingHintText == true`).
-  8. Uses `ACTION_SET_TEXT`; if that returns `false`, retries after `ACTION_FOCUS`. Never logs credential values.
+  2. Throttles tree scans to `250 ms` (`SCAN_THROTTLE_MS`) and applies a `600 ms` per-field write cooldown (`WRITE_COOLDOWN_MS`).
+  3. Collects visible, enabled editable nodes (`isEditable` or class name containing `EditText`) and recycles non-kept nodes on API <33.
+  4. Strictly matches login screens: requires **exactly 1** password field (`isPassword`, password `inputType`, or hint/description containing `"password"` / `"पासवर्ड"`) with at least 1 preceding non-password editable node (avoiding Change/Reset Password/Signup forms), and aborts if a short visible `Logout` / `Sign Out` / `लॉग आउट` control is present on screen (indicating the user is already logged in).
+  5. Picks the preceding node matching username keywords (`user`, `id`, `email`, `mobile`, `code`, `employee`, `यूज़र`, `आईडी`, `नाम`, etc.), falling back to the nearest preceding non-password field.
+  6. Loads `CredentialStore.getCredentials(context)` only after confirming a login screen is visible.
+  7. **Username:** whenever effective text (ignoring API 26+ `isShowingHintText` and text equal to `hintText`) differs from the saved username, clears existing text first and writes the saved username.
+  8. **Password:** replaces on first sighting of the login screen or if the saved password changed (`lastEnforcedPassword != expectedPassword`), whenever empty, whenever unmasked text differs, or whenever masked text length differs from the saved password. Caps consecutive empty-after-write retries (`MAX_EMPTY_AFTER_WRITE = 2`) to prevent loops on WebViews that hide password text completely.
+  9. `forceSetNodeText` clears existing text (`""`) first when non-empty, writes via `ACTION_SET_TEXT`, and falls back to `ACTION_FOCUS` + select-all (`ACTION_SET_SELECTION`) + `ACTION_SET_TEXT`. Never logs credential values.
+  10. Resets screen state when leaving the login screen.
 
 ### `CaptchaAccessibilityService.kt`
 - Entry point for accessibility events from `co.median.android.jrejze`.
@@ -160,5 +161,5 @@ Concise technical guide for working on this repository. Keep this file updated w
 ## 6. Local Development & Known Gotchas
 
 - **Building locally:** Requires JDK 17, Android SDK 34, and either Android Studio or Gradle 8.5 (`gradlew` is not checked into git; CI generates it on the fly).
-- **Signing rotation in CI:** Because `buildTypes.release` uses `signingConfigs.getByName("debug")` and GitHub Actions runners generate a fresh debug keystore per run, installing a newer CI-built APK over an older one on a phone may require uninstalling first if signatures differ. For seamless in-place upgrades, configure a persistent release keystore in GitHub Secrets.
+- **Signing rotation in CI:** If GitHub Secrets (`KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`) are configured, CI decodes the persistent keystore into `$RUNNER_TEMP/release.keystore` for consistent in-place upgrades and deletes it afterward. Without those secrets, CI falls back to ephemeral debug signing (which may require uninstalling before installing a newer build).
 - **Node recycling:** Accessibility tree traversal (`getChild(i)`) does not call `recycle()`; this is a no-op on API 33+ and harmless on modern devices, though worth noting for API 24–32.

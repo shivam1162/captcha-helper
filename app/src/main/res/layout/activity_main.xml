@@ -13,25 +13,17 @@
         android:gravity="center"
         android:padding="24dp">
 
-        <!-- Cat Logo -->
-        <ImageView
-            android:id="@+id/ivCat"
-            android:layout_width="100dp"
-            android:layout_height="100dp"
-            android:src="@drawable/cat_logo"
-            android:contentDescription="Cat Logo"
-            android:layout_marginBottom="16dp" />
-
         <!-- Main Heading -->
         <TextView
             android:id="@+id/tvTitle"
-            android:layout_width="wrap_content"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:gravity="center"
             android:text="@string/title_main"
             android:textColor="@color/pure_white"
-            android:textSize="30sp"
+            android:textSize="20sp"
             android:textStyle="bold"
-            android:letterSpacing="0.08"
+            android:letterSpacing="0.03"
             android:layout_marginBottom="24dp" />
 
         <!-- Control Card -->
@@ -154,15 +146,13 @@
                     android:textColorHint="@color/text_muted"
                     app:boxStrokeColor="@color/pure_white"
                     app:hintTextColor="@color/text_muted"
-                    app:endIconMode="password_toggle"
-                    app:endIconTint="@color/text_muted"
                     android:layout_marginBottom="16dp">
 
                     <com.google.android.material.textfield.TextInputEditText
                         android:id="@+id/etPassword"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:inputType="textPassword"
+                        android:inputType="textVisiblePassword|textNoSuggestions"
                         android:maxLines="1"
                         android:textColor="@color/pure_white" />
                 </com.google.android.material.textfield.TextInputLayout>
@@ -189,6 +179,68 @@
                     android:textColor="@color/text_muted"
                     android:textSize="13sp"
                     android:visibility="gone" />
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
+        <!-- Keep Alive / Battery Optimization Card -->
+        <com.google.android.material.card.MaterialCardView
+            android:id="@+id/cardBattery"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            app:cardCornerRadius="16dp"
+            app:cardElevation="8dp"
+            app:cardBackgroundColor="@color/card_bg"
+            app:strokeColor="@color/paused_amber"
+            app:strokeWidth="1.5dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="20dp">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/battery_title"
+                    android:textColor="@color/pure_white"
+                    android:textSize="15sp"
+                    android:textStyle="bold"
+                    android:letterSpacing="0.05"
+                    android:layout_marginBottom="4dp" />
+
+                <TextView
+                    android:id="@+id/tvBatteryStatus"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/battery_status_optimized"
+                    android:textColor="@color/paused_amber"
+                    android:textSize="13sp"
+                    android:layout_marginBottom="14dp" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnAllowUnrestricted"
+                    android:layout_width="match_parent"
+                    android:layout_height="48dp"
+                    android:text="@string/btn_allow_unrestricted"
+                    android:textColor="@color/black_bg"
+                    android:textSize="14sp"
+                    android:textStyle="bold"
+                    android:letterSpacing="0.04"
+                    app:cornerRadius="10dp"
+                    app:backgroundTint="@color/paused_amber" />
+
+                <TextView
+                    android:id="@+id/tvAppBatterySettings"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="center_horizontal"
+                    android:text="@string/btn_app_battery_settings"
+                    android:textColor="@color/text_muted"
+                    android:textSize="13sp"
+                    android:padding="8dp"
+                    android:layout_marginTop="8dp" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 

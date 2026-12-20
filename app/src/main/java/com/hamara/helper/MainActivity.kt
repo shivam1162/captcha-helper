@@ -1,9 +1,12 @@
 package com.hamara.helper
 
 import android.accessibilityservice.AccessibilityServiceInfo
+import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
+import android.os.PowerManager
 import android.provider.Settings
 import android.view.View
 import android.view.accessibility.AccessibilityManager
@@ -26,6 +29,10 @@ class MainActivity : AppCompatActivity() {
     private lateinit var etPassword: TextInputEditText
     private lateinit var btnSaveCredentials: MaterialButton
     private lateinit var btnClearCredentials: MaterialButton
+    private lateinit var cardBattery: MaterialCardView
+    private lateinit var tvBatteryStatus: TextView
+    private lateinit var btnAllowUnrestricted: MaterialButton
+    private lateinit var tvAppBatterySettings: TextView
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -40,6 +47,10 @@ class MainActivity : AppCompatActivity() {
         etPassword = findViewById(R.id.etPassword)
         btnSaveCredentials = findViewById(R.id.btnSaveCredentials)
         btnClearCredentials = findViewById(R.id.btnClearCredentials)
+        cardBattery = findViewById(R.id.cardBattery)
+        tvBatteryStatus = findViewById(R.id.tvBatteryStatus)
+        btnAllowUnrestricted = findViewById(R.id.btnAllowUnrestricted)
+        tvAppBatterySettings = findViewById(R.id.tvAppBatterySettings)
 
         btnEnableService.setOnClickListener {
             val isServiceRunning = isAccessibilityServiceEnabled(this, CaptchaAccessibilityService::class.java)
@@ -70,6 +81,14 @@ class MainActivity : AppCompatActivity() {
             Toast.makeText(this, getString(R.string.msg_credentials_cleared), Toast.LENGTH_SHORT).show()
         }
 
+        btnAllowUnrestricted.setOnClickListener {
+            requestIgnoreBatteryOptimizations()
+        }
+
+        tvAppBatterySettings.setOnClickListener {
+            openAppDetailsSettings()
+        }
+
         CredentialStore.getCredentials(this)?.let { saved ->
             etUsername.setText(saved.username)
             etPassword.setText(saved.password)
@@ -80,6 +99,7 @@ class MainActivity : AppCompatActivity() {
         super.onResume()
         updateServiceStatus()
         updateCredentialStatus()
+        updateBatteryStatus()
     }
 
     private fun saveCredentialsFromInputs() {
@@ -119,6 +139,54 @@ class MainActivity : AppCompatActivity() {
     private fun openAccessibilitySettings() {
         val intent = Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
         startActivity(intent)
+    }
+
+    @SuppressLint("BatteryLife")
+    private fun requestIgnoreBatteryOptimizations() {
+        try {
+            val intent = Intent(
+                Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                Uri.parse("package:$packageName")
+            )
+            startActivity(intent)
+        } catch (_: Exception) {
+            try {
+                startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+            } catch (_: Exception) {
+                openAppDetailsSettings()
+            }
+        }
+    }
+
+    private fun openAppDetailsSettings() {
+        try {
+            val intent = Intent(
+                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                Uri.parse("package:$packageName")
+            )
+            startActivity(intent)
+        } catch (_: Exception) {
+            startActivity(Intent(Settings.ACTION_SETTINGS))
+        }
+    }
+
+    private fun isIgnoringBatteryOptimizations(): Boolean {
+        val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager ?: return false
+        return pm.isIgnoringBatteryOptimizations(packageName)
+    }
+
+    private fun updateBatteryStatus() {
+        if (isIgnoringBatteryOptimizations()) {
+            tvBatteryStatus.text = getString(R.string.battery_status_unrestricted)
+            tvBatteryStatus.setTextColor(ContextCompat.getColor(this, R.color.active_green))
+            cardBattery.setStrokeColor(ContextCompat.getColor(this, R.color.active_green))
+            btnAllowUnrestricted.visibility = View.GONE
+        } else {
+            tvBatteryStatus.text = getString(R.string.battery_status_optimized)
+            tvBatteryStatus.setTextColor(ContextCompat.getColor(this, R.color.paused_amber))
+            cardBattery.setStrokeColor(ContextCompat.getColor(this, R.color.paused_amber))
+            btnAllowUnrestricted.visibility = View.VISIBLE
+        }
     }
 
     private fun updateServiceStatus() {

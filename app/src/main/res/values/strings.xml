@@ -1,6 +1,6 @@
 <resources>
     <string name="app_name">catcha</string>
-    <string name="title_main">Hail to SG</string>
+    <string name="title_main">Developed by Shivam Gupta</string>
     <string name="status_active">STATUS: ACTIVE</string>
     <string name="status_paused">STATUS: PAUSED</string>
     <string name="status_inactive">STATUS: INACTIVE</string>
@@ -20,4 +20,9 @@
     <string name="msg_credentials_cleared">Saved credentials cleared</string>
     <string name="err_username_required">Enter username</string>
     <string name="err_password_required">Enter password</string>
+    <string name="battery_title">KEEP ALIVE (BATTERY)</string>
+    <string name="battery_status_unrestricted">Unrestricted — won\'t be killed for battery</string>
+    <string name="battery_status_optimized">Optimized — Android may stop this helper</string>
+    <string name="btn_allow_unrestricted">ALLOW UNRESTRICTED</string>
+    <string name="btn_app_battery_settings">App Info (Autostart / Battery Settings)</string>
 </resources>

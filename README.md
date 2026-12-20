@@ -9,7 +9,7 @@ Instead of struggling to type long IDs and passwords on a small mobile keyboard 
 ## Key Features
 
 - **Effortless Login Assistance:** Automatically fills the saved Username / ID and Password fields on the Hamare Shikshak login screen, reducing typing errors and daily friction.
-- **Built for Accessibility:** Simple, high-contrast dark interface with large buttons, clear color-coded status indicators (`ACTIVE`, `PAUSED`, `INACTIVE`), and a password visibility toggle.
+- **Built for Accessibility:** Simple, high-contrast dark interface with large buttons, clear color-coded status indicators (`ACTIVE`, `PAUSED`, `INACTIVE`), and always-visible credential fields for easy checking.
 - **One-Tap Pause & Resume:** Easily pause or resume the accessibility helper directly from the home screen without going into system settings.
 - **Strictly Scoped:** The Accessibility Service only listens to `co.median.android.jrejze` and only fills empty fields when a login screen (password field + preceding username field) is detected.
 - **Lightweight Release Builds:** Built with R8 code minification and resource shrinking for a small APK footprint.
@@ -35,7 +35,7 @@ Instead of struggling to type long IDs and passwords on a small mobile keyboard 
 ## One-Time Setup
 
 1. Under **SAVED LOGIN CREDENTIALS**, enter the teacher's **Username / ID** and **Password**.
-   - Both fields remain populated after saving so you can verify them anytime (tap the eye icon to show/hide the password).
+   - Both fields remain populated and visible after saving so you can verify them anytime.
    - Tap **CLEAR SAVED** to remove stored credentials at any time.
 2. Tap **SAVE CREDENTIALS**.
 3. Tap **ENABLE SERVICE** to open **System Accessibility Settings**.
