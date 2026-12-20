@@ -5,11 +5,13 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
 import android.provider.Settings
 import android.view.View
 import android.view.accessibility.AccessibilityManager
+import android.view.autofill.AutofillManager
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
@@ -38,6 +40,10 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
 
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            window.decorView.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
+        }
+
         cardControl = findViewById(R.id.cardControl)
         tvStatus = findViewById(R.id.tvStatus)
         btnEnableService = findViewById(R.id.btnEnableService)
@@ -45,6 +51,10 @@ class MainActivity : AppCompatActivity() {
         tvCredentialStatus = findViewById(R.id.tvCredentialStatus)
         etUsername = findViewById(R.id.etUsername)
         etPassword = findViewById(R.id.etPassword)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            etUsername.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
+            etPassword.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
+        }
         btnSaveCredentials = findViewById(R.id.btnSaveCredentials)
         btnClearCredentials = findViewById(R.id.btnClearCredentials)
         cardBattery = findViewById(R.id.cardBattery)
@@ -117,6 +127,9 @@ class MainActivity : AppCompatActivity() {
             return
         }
 
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            getSystemService(AutofillManager::class.java)?.cancel()
+        }
         CredentialStore.saveCredentials(this, username, password)
         etUsername.setText(username)
         updateCredentialStatus()
