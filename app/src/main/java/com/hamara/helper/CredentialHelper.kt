@@ -91,7 +91,12 @@ class CredentialAutofillHelper(
         )
         private val PASSWORD_KEYWORDS = listOf("password", "पासवर्ड")
         private val LOGOUT_KEYWORDS = listOf("logout", "log out", "sign out", "लॉग आउट", "लॉगआउट")
-        private const val MAX_LOGOUT_LABEL_LENGTH = 24
+        // Excludes "पासवर्ड रीसेट" / "reset password" because that button appears on the login screen itself.
+        private val RESET_OR_OTP_KEYWORDS = listOf(
+            "new password", "confirm password", "enter otp", "verify otp",
+            "नया पासवर्ड", "कन्फर्म पासवर्ड", "ओटीपी दर्ज", "ओटीपी सत्यापित"
+        )
+        private const val MAX_NON_LOGIN_LABEL_LENGTH = 36
     }
 
     private var lastScanTime = 0L
@@ -126,8 +131,8 @@ class CredentialAutofillHelper(
                 return
             }
 
-            // Extra guard: if a Logout/Sign Out control is visible, user is already logged in.
-            if (hasLogoutControl(rootNode, rootNode)) {
+            // Extra guard: skip when logged in (Logout/Sign Out) or on a reset/OTP screen.
+            if (hasNonLoginIndicator(rootNode, rootNode)) {
                 resetScreenState()
                 return
             }
@@ -272,7 +277,7 @@ class CredentialAutofillHelper(
         }
     }
 
-    private fun hasLogoutControl(
+    private fun hasNonLoginIndicator(
         node: AccessibilityNodeInfo?,
         rootNode: AccessibilityNodeInfo
     ): Boolean {
@@ -281,11 +286,8 @@ class CredentialAutofillHelper(
         if (node.isVisibleToUser) {
             val text = node.text?.toString()?.trim().orEmpty()
             val desc = node.contentDescription?.toString()?.trim().orEmpty()
-            val matchesText = text.length in 1..MAX_LOGOUT_LABEL_LENGTH &&
-                LOGOUT_KEYWORDS.any { kw -> text.contains(kw, ignoreCase = true) }
-            val matchesDesc = desc.length in 1..MAX_LOGOUT_LABEL_LENGTH &&
-                LOGOUT_KEYWORDS.any { kw -> desc.contains(kw, ignoreCase = true) }
-            if (matchesText || matchesDesc) {
+            val hint = getHintText(node).trim()
+            if (matchesNonLoginLabel(text) || matchesNonLoginLabel(desc) || matchesNonLoginLabel(hint)) {
                 if (node !== rootNode) recycleSafely(node)
                 return true
             }
@@ -293,7 +295,7 @@ class CredentialAutofillHelper(
 
         val count = node.childCount
         for (i in 0 until count) {
-            if (hasLogoutControl(node.getChild(i), rootNode)) {
+            if (hasNonLoginIndicator(node.getChild(i), rootNode)) {
                 if (node !== rootNode) recycleSafely(node)
                 return true
             }
@@ -301,6 +303,12 @@ class CredentialAutofillHelper(
 
         if (node !== rootNode) recycleSafely(node)
         return false
+    }
+
+    private fun matchesNonLoginLabel(value: String): Boolean {
+        if (value.isEmpty() || value.length > MAX_NON_LOGIN_LABEL_LENGTH) return false
+        return LOGOUT_KEYWORDS.any { kw -> value.contains(kw, ignoreCase = true) } ||
+            RESET_OR_OTP_KEYWORDS.any { kw -> value.contains(kw, ignoreCase = true) }
     }
 
     private fun isPasswordField(node: AccessibilityNodeInfo): Boolean {

@@ -11,7 +11,7 @@
     <string name="btn_open_settings">System Accessibility Settings</string>
     <string name="accessibility_service_description">Auto-solve helper service.</string>
     <string name="credentials_title">SAVED LOGIN CREDENTIALS</string>
-    <string name="hint_username">Username / ID</string>
+    <string name="hint_username">EducationPortal-3 ID / Username</string>
     <string name="hint_password">Password</string>
     <string name="btn_save_credentials">SAVE CREDENTIALS</string>
     <string name="toggle_autofill_username">Username</string>
