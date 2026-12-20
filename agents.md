@@ -93,12 +93,12 @@ Concise technical guide for working on this repository. Keep this file updated w
   - Checks active state via `AccessibilityManager.getEnabledAccessibilityServiceList(FEEDBACK_ALL_MASK)`.
   - Reads/writes `is_paused` boolean in `SharedPreferences("captcha_helper_prefs")`.
   - Inactive → opens `Settings.ACTION_ACCESSIBILITY_SETTINGS`.
-  - Active/Paused → toggles `is_paused` and refreshes card stroke/status colors; secondary link opens system accessibility settings.
+  - Active/Paused → hides `btnEnableService` and shows a large `SwitchMaterial` toggle (`switchMasterToggle` in `layoutMasterToggle`, `1.8×` scale with crisp separate label `tvMasterToggleLabel`) that toggles `is_paused` and refreshes card stroke/status colors; secondary link opens system accessibility settings.
 - **Saved Credentials Card (`cardCredentials`):**
   - `etUsername` and `etPassword` (`TextInputEditText` inside outlined `TextInputLayout`; password uses `textVisiblePassword|textNoSuggestions` so it stays visible without a toggle icon).
-  - On `onCreate`, pre-fills **both** `etUsername` and `etPassword` from `CredentialStore.getCredentials(this)`.
-  - On `SAVE CREDENTIALS`, validates non-empty fields, saves via `CredentialStore.saveCredentials(...)`, and **intentionally keeps both fields populated** (password is not cleared from the UI).
-  - On `CLEAR SAVED`, clears `CredentialStore` and both inputs; button is visible only when credentials are saved.
+  - On `onCreate`, pre-fills `etUsername` and `etPassword` independently from `CredentialStore.getSavedUsername(this)` / `getSavedPassword(this)`.
+  - On `SAVE CREDENTIALS`, saves whichever fields are provided (requiring at least the enabled field(s)) via `CredentialStore.saveCredentials(...)`, and **intentionally keeps both fields populated** (password is not cleared from the UI).
+  - Includes two compact `SwitchMaterial` toggles (`switchAutofillUsername`, `switchAutofillPassword`, both ON by default) persisted in `credential_helper_prefs`; each field is autofilled only when its toggle is ON.
 - **Keep Alive / Battery Card (`cardBattery`):**
   - Checks `PowerManager.isIgnoringBatteryOptimizations(packageName)` on every `onResume()`.
   - Shows **ALLOW UNRESTRICTED** button when optimized (launches `ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` with fallback to `ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS` / App Info), plus an App Info shortcut (`ACTION_APPLICATION_DETAILS_SETTINGS`) for OEM-specific Autostart / battery settings.
@@ -117,7 +117,7 @@ Concise technical guide for working on this repository. Keep this file updated w
   3. Collects visible, enabled editable nodes (`isEditable` or class name containing `EditText`) and recycles non-kept nodes on API <33.
   4. Strictly matches login screens: requires **exactly 1** password field (`isPassword`, password `inputType`, or hint/description containing `"password"` / `"पासवर्ड"`) with at least 1 preceding non-password editable node (avoiding Change/Reset Password/Signup forms), and aborts if a short visible `Logout` / `Sign Out` / `लॉग आउट` control is present on screen (indicating the user is already logged in).
   5. Picks the preceding node matching username keywords (`user`, `id`, `email`, `mobile`, `code`, `employee`, `यूज़र`, `आईडी`, `नाम`, etc.), falling back to the nearest preceding non-password field.
-  6. Loads `CredentialStore.getCredentials(context)` only after confirming a login screen is visible.
+  6. Checks `autofill_username` / `autofill_password` toggles and loads `getSavedUsername` / `getSavedPassword` independently only after confirming a login screen is visible.
   7. **Username:** whenever effective text (ignoring API 26+ `isShowingHintText` and text equal to `hintText`) differs from the saved username, clears existing text first and writes the saved username.
   8. **Password:** replaces on first sighting of the login screen or if the saved password changed (`lastEnforcedPassword != expectedPassword`), whenever empty, whenever unmasked text differs, or whenever masked text length differs from the saved password. Caps consecutive empty-after-write retries (`MAX_EMPTY_AFTER_WRITE = 2`) to prevent loops on WebViews that hide password text completely.
   9. `forceSetNodeText` clears existing text (`""`) first when non-empty, writes via `ACTION_SET_TEXT`, and falls back to `ACTION_FOCUS` + select-all (`ACTION_SET_SELECTION`) + `ACTION_SET_TEXT`. Never logs credential values.
@@ -132,7 +132,7 @@ Concise technical guide for working on this repository. Keep this file updated w
 | File Name | Keys | Purpose |
 |---|---|---|
 | `captcha_helper_prefs` | `is_paused` (Boolean) | Pause/resume toggle shared between `MainActivity` and `CaptchaAccessibilityService` |
-| `credential_helper_prefs` | `username`, `password` (String) | Saved login credentials (`enc_*` legacy keys cleaned up on write/clear) |
+| `credential_helper_prefs` | `username`, `password` (String), `autofill_username`, `autofill_password` (Boolean) | Saved login credentials & per-field autofill toggles (`enc_*` legacy keys cleaned up on write) |
 
 ---
 

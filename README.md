@@ -36,7 +36,7 @@ Instead of struggling to type long IDs and passwords on a small mobile keyboard 
 
 1. Under **SAVED LOGIN CREDENTIALS**, enter the teacher's **Username / ID** and **Password**.
    - Both fields remain populated and visible after saving so you can verify them anytime.
-   - Tap **CLEAR SAVED** to remove stored credentials at any time.
+   - Use the **Username** and **Password** switches below **SAVE CREDENTIALS** to control which field(s) are autofilled.
 2. Tap **SAVE CREDENTIALS**.
 3. Tap **ENABLE SERVICE** to open **System Accessibility Settings**.
 4. Find **catcha** in the list of installed services and toggle it **ON**.
@@ -55,11 +55,10 @@ Instead of struggling to type long IDs and passwords on a small mobile keyboard 
 | Control | Action |
 |---|---|
 | **ENABLE SERVICE** | Opens Android Accessibility Settings when the service is off |
-| **PAUSE HELPER** | Temporarily pauses autofill (`STATUS: PAUSED`) |
-| **RESUME HELPER** | Resumes autofill (`STATUS: ACTIVE`) |
+| **ON / PAUSED toggle** | Large switch to pause (`STATUS: PAUSED`) or resume (`STATUS: ACTIVE`) the entire helper |
 | **System Accessibility Settings** | Shortcut back to Android Accessibility Settings |
 | **SAVE CREDENTIALS** | Saves the entered Username / ID and Password on the device |
-| **CLEAR SAVED** | Deletes stored credentials from the device |
+| **Username / Password toggles** | Turn autofill ON or OFF individually for Username and Password |
 
 ---
 

@@ -15,30 +15,25 @@ object CredentialStore {
     private const val PREFS_NAME = "credential_helper_prefs"
     private const val KEY_USERNAME = "username"
     private const val KEY_PASSWORD = "password"
+    private const val KEY_AUTOFILL_USERNAME = "autofill_username"
+    private const val KEY_AUTOFILL_PASSWORD = "autofill_password"
     private const val LEGACY_KEY_USERNAME = "enc_username"
     private const val LEGACY_KEY_PASSWORD = "enc_password"
 
-    data class Credentials(val username: String, val password: String)
-
     fun saveCredentials(context: Context, username: String, password: String) {
-        val trimmedUser = username.trim()
-        if (trimmedUser.isEmpty() || password.isEmpty()) return
-
-        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val editor = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit()
-            .putString(KEY_USERNAME, trimmedUser)
-            .putString(KEY_PASSWORD, password)
             .remove(LEGACY_KEY_USERNAME)
             .remove(LEGACY_KEY_PASSWORD)
-            .apply()
-    }
 
-    fun getCredentials(context: Context): Credentials? {
-        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        val username = prefs.getString(KEY_USERNAME, null) ?: return null
-        val password = prefs.getString(KEY_PASSWORD, null) ?: return null
-        if (username.isEmpty() || password.isEmpty()) return null
-        return Credentials(username, password)
+        val trimmedUser = username.trim()
+        if (trimmedUser.isNotEmpty()) {
+            editor.putString(KEY_USERNAME, trimmedUser)
+        }
+        if (password.isNotEmpty()) {
+            editor.putString(KEY_PASSWORD, password)
+        }
+        editor.apply()
     }
 
     fun getSavedUsername(context: Context): String? {
@@ -46,13 +41,32 @@ object CredentialStore {
         return prefs.getString(KEY_USERNAME, null)?.takeIf { it.isNotEmpty() }
     }
 
-    fun clearCredentials(context: Context) {
+    fun getSavedPassword(context: Context): String? {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        return prefs.getString(KEY_PASSWORD, null)?.takeIf { it.isNotEmpty() }
+    }
+
+    fun isUsernameAutofillEnabled(context: Context): Boolean {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        return prefs.getBoolean(KEY_AUTOFILL_USERNAME, true)
+    }
+
+    fun setUsernameAutofillEnabled(context: Context, enabled: Boolean) {
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit()
-            .remove(KEY_USERNAME)
-            .remove(KEY_PASSWORD)
-            .remove(LEGACY_KEY_USERNAME)
-            .remove(LEGACY_KEY_PASSWORD)
+            .putBoolean(KEY_AUTOFILL_USERNAME, enabled)
+            .apply()
+    }
+
+    fun isPasswordAutofillEnabled(context: Context): Boolean {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        return prefs.getBoolean(KEY_AUTOFILL_PASSWORD, true)
+    }
+
+    fun setPasswordAutofillEnabled(context: Context, enabled: Boolean) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean(KEY_AUTOFILL_PASSWORD, enabled)
             .apply()
     }
 }
@@ -118,10 +132,33 @@ class CredentialAutofillHelper(
                 return
             }
 
-            val credentials = CredentialStore.getCredentials(context) ?: return
+            val fillUsername = CredentialStore.isUsernameAutofillEnabled(context)
+            val fillPassword = CredentialStore.isPasswordAutofillEnabled(context)
+            if (!fillUsername && !fillPassword) {
+                resetScreenState()
+                return
+            }
 
-            enforceUsername(usernameNode, credentials.username, now)
-            enforcePassword(passwordNode, credentials.password, now)
+            val savedUsername = if (fillUsername) CredentialStore.getSavedUsername(context) else null
+            val savedPassword = if (fillPassword) CredentialStore.getSavedPassword(context) else null
+            if (savedUsername == null && savedPassword == null) {
+                resetScreenState()
+                return
+            }
+
+            if (savedUsername != null) {
+                enforceUsername(usernameNode, savedUsername, now)
+            } else {
+                lastUsernameWriteTime = 0L
+            }
+
+            if (savedPassword != null) {
+                enforcePassword(passwordNode, savedPassword, now)
+            } else {
+                lastEnforcedPassword = null
+                consecutiveEmptyAfterPasswordWrite = 0
+                lastPasswordWriteTime = 0L
+            }
         } finally {
             recycleNodes(editNodes)
         }

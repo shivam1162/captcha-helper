@@ -4,6 +4,8 @@ import android.accessibilityservice.AccessibilityServiceInfo
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
+import android.content.res.ColorStateList
+import android.graphics.Color
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -12,12 +14,14 @@ import android.provider.Settings
 import android.view.View
 import android.view.accessibility.AccessibilityManager
 import android.view.autofill.AutofillManager
+import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.card.MaterialCardView
+import com.google.android.material.switchmaterial.SwitchMaterial
 import com.google.android.material.textfield.TextInputEditText
 
 class MainActivity : AppCompatActivity() {
@@ -25,12 +29,17 @@ class MainActivity : AppCompatActivity() {
     private lateinit var cardControl: MaterialCardView
     private lateinit var tvStatus: TextView
     private lateinit var btnEnableService: MaterialButton
+    private lateinit var layoutMasterToggle: LinearLayout
+    private lateinit var tvMasterToggleLabel: TextView
+    private lateinit var switchMasterToggle: SwitchMaterial
     private lateinit var tvOpenSettings: TextView
+    private var isUpdatingMasterSwitch = false
     private lateinit var tvCredentialStatus: TextView
     private lateinit var etUsername: TextInputEditText
     private lateinit var etPassword: TextInputEditText
     private lateinit var btnSaveCredentials: MaterialButton
-    private lateinit var btnClearCredentials: MaterialButton
+    private lateinit var switchAutofillUsername: SwitchMaterial
+    private lateinit var switchAutofillPassword: SwitchMaterial
     private lateinit var cardBattery: MaterialCardView
     private lateinit var tvBatteryStatus: TextView
     private lateinit var btnAllowUnrestricted: MaterialButton
@@ -47,6 +56,9 @@ class MainActivity : AppCompatActivity() {
         cardControl = findViewById(R.id.cardControl)
         tvStatus = findViewById(R.id.tvStatus)
         btnEnableService = findViewById(R.id.btnEnableService)
+        layoutMasterToggle = findViewById(R.id.layoutMasterToggle)
+        tvMasterToggleLabel = findViewById(R.id.tvMasterToggleLabel)
+        switchMasterToggle = findViewById(R.id.switchMasterToggle)
         tvOpenSettings = findViewById(R.id.tvOpenSettings)
         tvCredentialStatus = findViewById(R.id.tvCredentialStatus)
         etUsername = findViewById(R.id.etUsername)
@@ -56,23 +68,26 @@ class MainActivity : AppCompatActivity() {
             etPassword.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
         }
         btnSaveCredentials = findViewById(R.id.btnSaveCredentials)
-        btnClearCredentials = findViewById(R.id.btnClearCredentials)
+        switchAutofillUsername = findViewById(R.id.switchAutofillUsername)
+        switchAutofillPassword = findViewById(R.id.switchAutofillPassword)
         cardBattery = findViewById(R.id.cardBattery)
         tvBatteryStatus = findViewById(R.id.tvBatteryStatus)
         btnAllowUnrestricted = findViewById(R.id.btnAllowUnrestricted)
         tvAppBatterySettings = findViewById(R.id.tvAppBatterySettings)
 
         btnEnableService.setOnClickListener {
-            val isServiceRunning = isAccessibilityServiceEnabled(this, CaptchaAccessibilityService::class.java)
-            if (!isServiceRunning) {
-                openAccessibilitySettings()
-            } else {
-                // Toggle paused state
-                val prefs = getSharedPreferences(CaptchaAccessibilityService.PREFS_NAME, Context.MODE_PRIVATE)
-                val isCurrentlyPaused = prefs.getBoolean(CaptchaAccessibilityService.KEY_IS_PAUSED, false)
-                prefs.edit().putBoolean(CaptchaAccessibilityService.KEY_IS_PAUSED, !isCurrentlyPaused).apply()
-                updateServiceStatus()
-            }
+            openAccessibilitySettings()
+        }
+
+        applyMasterSwitchTint(switchMasterToggle)
+        switchMasterToggle.setOnCheckedChangeListener { _, isChecked ->
+            if (isUpdatingMasterSwitch) return@setOnCheckedChangeListener
+            val prefs = getSharedPreferences(CaptchaAccessibilityService.PREFS_NAME, Context.MODE_PRIVATE)
+            prefs.edit().putBoolean(CaptchaAccessibilityService.KEY_IS_PAUSED, !isChecked).apply()
+            updateServiceStatus()
+        }
+        tvMasterToggleLabel.setOnClickListener {
+            switchMasterToggle.toggle()
         }
 
         tvOpenSettings.setOnClickListener {
@@ -83,12 +98,15 @@ class MainActivity : AppCompatActivity() {
             saveCredentialsFromInputs()
         }
 
-        btnClearCredentials.setOnClickListener {
-            CredentialStore.clearCredentials(this)
-            etUsername.text?.clear()
-            etPassword.text?.clear()
-            updateCredentialStatus()
-            Toast.makeText(this, getString(R.string.msg_credentials_cleared), Toast.LENGTH_SHORT).show()
+        applySwitchTint(switchAutofillUsername)
+        applySwitchTint(switchAutofillPassword)
+        switchAutofillUsername.isChecked = CredentialStore.isUsernameAutofillEnabled(this)
+        switchAutofillPassword.isChecked = CredentialStore.isPasswordAutofillEnabled(this)
+        switchAutofillUsername.setOnCheckedChangeListener { _, isChecked ->
+            CredentialStore.setUsernameAutofillEnabled(this, isChecked)
+        }
+        switchAutofillPassword.setOnCheckedChangeListener { _, isChecked ->
+            CredentialStore.setPasswordAutofillEnabled(this, isChecked)
         }
 
         btnAllowUnrestricted.setOnClickListener {
@@ -99,10 +117,8 @@ class MainActivity : AppCompatActivity() {
             openAppDetailsSettings()
         }
 
-        CredentialStore.getCredentials(this)?.let { saved ->
-            etUsername.setText(saved.username)
-            etPassword.setText(saved.password)
-        }
+        CredentialStore.getSavedUsername(this)?.let { etUsername.setText(it) }
+        CredentialStore.getSavedPassword(this)?.let { etPassword.setText(it) }
     }
 
     override fun onResume() {
@@ -116,12 +132,15 @@ class MainActivity : AppCompatActivity() {
         val username = etUsername.text?.toString()?.trim().orEmpty()
         val password = etPassword.text?.toString().orEmpty()
 
-        if (username.isEmpty()) {
+        val fillUsername = switchAutofillUsername.isChecked
+        val fillPassword = switchAutofillPassword.isChecked
+
+        if (username.isEmpty() && (fillUsername || password.isEmpty())) {
             etUsername.error = getString(R.string.err_username_required)
             etUsername.requestFocus()
             return
         }
-        if (password.isEmpty()) {
+        if (password.isEmpty() && (fillPassword || username.isEmpty())) {
             etPassword.error = getString(R.string.err_password_required)
             etPassword.requestFocus()
             return
@@ -131,21 +150,35 @@ class MainActivity : AppCompatActivity() {
             getSystemService(AutofillManager::class.java)?.cancel()
         }
         CredentialStore.saveCredentials(this, username, password)
-        etUsername.setText(username)
+        if (username.isNotEmpty()) {
+            etUsername.setText(username)
+        }
         updateCredentialStatus()
         Toast.makeText(this, getString(R.string.msg_credentials_saved), Toast.LENGTH_SHORT).show()
     }
 
+    private fun applySwitchTint(switchView: SwitchMaterial) {
+        val states = arrayOf(
+            intArrayOf(android.R.attr.state_checked),
+            intArrayOf(-android.R.attr.state_checked)
+        )
+        val activeGreen = ContextCompat.getColor(this, R.color.active_green)
+        switchView.thumbTintList = ColorStateList(states, intArrayOf(activeGreen, Color.parseColor("#888888")))
+        switchView.trackTintList = ColorStateList(states, intArrayOf(Color.parseColor("#4D00E676"), Color.parseColor("#333333")))
+    }
+
     private fun updateCredentialStatus() {
         val savedUser = CredentialStore.getSavedUsername(this)
+        val savedPass = CredentialStore.getSavedPassword(this)
         if (savedUser != null) {
             tvCredentialStatus.text = getString(R.string.credentials_saved_for, savedUser)
             tvCredentialStatus.setTextColor(ContextCompat.getColor(this, R.color.active_green))
-            btnClearCredentials.visibility = View.VISIBLE
+        } else if (savedPass != null) {
+            tvCredentialStatus.text = getString(R.string.credentials_saved_for, "Password only")
+            tvCredentialStatus.setTextColor(ContextCompat.getColor(this, R.color.active_green))
         } else {
             tvCredentialStatus.text = getString(R.string.credentials_not_saved)
             tvCredentialStatus.setTextColor(ContextCompat.getColor(this, R.color.text_muted))
-            btnClearCredentials.visibility = View.GONE
         }
     }
 
@@ -202,6 +235,17 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun applyMasterSwitchTint(switchView: SwitchMaterial) {
+        val states = arrayOf(
+            intArrayOf(android.R.attr.state_checked),
+            intArrayOf(-android.R.attr.state_checked)
+        )
+        val activeGreen = ContextCompat.getColor(this, R.color.active_green)
+        val pausedAmber = ContextCompat.getColor(this, R.color.paused_amber)
+        switchView.thumbTintList = ColorStateList(states, intArrayOf(activeGreen, pausedAmber))
+        switchView.trackTintList = ColorStateList(states, intArrayOf(Color.parseColor("#4D00E676"), Color.parseColor("#4DFFB300")))
+    }
+
     private fun updateServiceStatus() {
         val isServiceRunning = isAccessibilityServiceEnabled(this, CaptchaAccessibilityService::class.java)
 
@@ -210,36 +254,33 @@ class MainActivity : AppCompatActivity() {
             tvStatus.setTextColor(ContextCompat.getColor(this, R.color.crimson_red))
             cardControl.setStrokeColor(ContextCompat.getColor(this, R.color.crimson_red))
 
-            btnEnableService.text = getString(R.string.btn_enable)
-            btnEnableService.isEnabled = true
-            btnEnableService.setBackgroundColor(ContextCompat.getColor(this, R.color.crimson_red))
-            btnEnableService.setTextColor(ContextCompat.getColor(this, R.color.pure_white))
-
+            btnEnableService.visibility = View.VISIBLE
+            layoutMasterToggle.visibility = View.GONE
             tvOpenSettings.visibility = View.GONE
         } else {
+            btnEnableService.visibility = View.GONE
+            layoutMasterToggle.visibility = View.VISIBLE
             tvOpenSettings.visibility = View.VISIBLE
 
             val prefs = getSharedPreferences(CaptchaAccessibilityService.PREFS_NAME, Context.MODE_PRIVATE)
             val isPaused = prefs.getBoolean(CaptchaAccessibilityService.KEY_IS_PAUSED, false)
 
+            isUpdatingMasterSwitch = true
+            switchMasterToggle.isChecked = !isPaused
+            isUpdatingMasterSwitch = false
+
             if (isPaused) {
                 tvStatus.text = getString(R.string.status_paused)
                 tvStatus.setTextColor(ContextCompat.getColor(this, R.color.paused_amber))
                 cardControl.setStrokeColor(ContextCompat.getColor(this, R.color.paused_amber))
-
-                btnEnableService.text = getString(R.string.btn_resume)
-                btnEnableService.isEnabled = true
-                btnEnableService.setBackgroundColor(ContextCompat.getColor(this, R.color.active_green))
-                btnEnableService.setTextColor(ContextCompat.getColor(this, R.color.black_bg))
+                tvMasterToggleLabel.text = getString(R.string.toggle_helper_off)
+                tvMasterToggleLabel.setTextColor(ContextCompat.getColor(this, R.color.paused_amber))
             } else {
                 tvStatus.text = getString(R.string.status_active)
                 tvStatus.setTextColor(ContextCompat.getColor(this, R.color.active_green))
                 cardControl.setStrokeColor(ContextCompat.getColor(this, R.color.active_green))
-
-                btnEnableService.text = getString(R.string.btn_pause)
-                btnEnableService.isEnabled = true
-                btnEnableService.setBackgroundColor(ContextCompat.getColor(this, R.color.crimson_red))
-                btnEnableService.setTextColor(ContextCompat.getColor(this, R.color.pure_white))
+                tvMasterToggleLabel.text = getString(R.string.toggle_helper_on)
+                tvMasterToggleLabel.setTextColor(ContextCompat.getColor(this, R.color.active_green))
             }
         }
     }
